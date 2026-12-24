@@ -1,9 +1,10 @@
 import NativeFile from '@modules/native-file';
 import { ChapterInfo } from '@database/types';
 import {
-  findSnippet,
+  buildPattern,
+  CHAPTER_TEXT_PAGE_SIZE,
+  findMatch,
   htmlToText,
-  MAX_CHAPTER_TEXT_MATCHES,
   scanChapterTexts,
 } from '../searchChapterText';
 
@@ -18,13 +19,15 @@ const chapter = (id: number) => ({ id, name: `Ch ${id}` }) as ChapterInfo;
 const scan = (
   chapters: ChapterInfo[],
   query: string,
+  startIndex = 0,
   isCancelled = () => false,
 ) =>
   scanChapterTexts({
     chapters,
+    startIndex,
     pluginId: 'p',
     novelId: 1,
-    query,
+    pattern: buildPattern(query, false),
     isCancelled,
     onProgress: jest.fn(),
   });
@@ -37,10 +40,24 @@ describe('htmlToText', () => {
   });
 });
 
-describe('findSnippet', () => {
-  it('matches case-insensitively and treats the query literally', () => {
-    expect(findSnippet('Who is A.B?', 'a.b?')).toBe('Who is A.B?');
-    expect(findSnippet('aXb', 'a.b')).toBeNull();
+describe('buildPattern and findMatch', () => {
+  it('treats plain text literally and ignores case', () => {
+    expect(
+      findMatch('Who is A.B?', buildPattern('a.b?', false))?.matchText,
+    ).toBe('A.B?');
+    expect(findMatch('aXb', buildPattern('a.b', false))).toBeNull();
+  });
+
+  it('supports regex and reports the matched text', () => {
+    expect(
+      findMatch('The king of 12 realms', buildPattern('\\d+ realms', true))
+        ?.matchText,
+    ).toBe('12 realms');
+  });
+
+  it('rejects invalid patterns and ones that match empty text', () => {
+    expect(() => buildPattern('(', true)).toThrow();
+    expect(() => buildPattern('a*', true)).toThrow();
   });
 });
 
@@ -56,28 +73,33 @@ describe('scanChapterTexts', () => {
         ? '<p>The dragon wakes</p>'
         : '<p>Nothing here</p>';
     });
-    const result = await scan(
+    const { matches, nextIndex } = await scan(
       [chapter(10), chapter(20), chapter(30)],
       'DRAGON',
     );
-    expect(result.map(m => m.chapter.id)).toEqual([10]);
-    expect(result[0].snippet).toContain('dragon');
+    expect(matches.map(m => m.chapter.id)).toEqual([10]);
+    expect(matches[0].snippet).toContain('dragon');
+    expect(nextIndex).toBe(3);
     expect(readFile).toHaveBeenCalledWith('/novels/p/1/10/index.html');
   });
 
-  it('stops at the match cap', async () => {
+  it('pauses after a page of matches and resumes from nextIndex', async () => {
     readFile.mockResolvedValue('hit');
     const chapters = Array.from(
-      { length: MAX_CHAPTER_TEXT_MATCHES + 50 },
+      { length: CHAPTER_TEXT_PAGE_SIZE * 2 },
       (_, i) => chapter(i + 1),
     );
-    expect(await scan(chapters, 'hit')).toHaveLength(MAX_CHAPTER_TEXT_MATCHES);
+    const first = await scan(chapters, 'hit');
+    expect(first.nextIndex).toBeLessThan(chapters.length);
+    const second = await scan(chapters, 'hit', first.nextIndex);
+    expect(second.matches[0].chapter.id).toBe(first.nextIndex + 1);
   });
 
   it('stops reading once cancelled', async () => {
     readFile.mockResolvedValue('hit');
     const chapters = Array.from({ length: 40 }, (_, i) => chapter(i + 1));
-    expect(await scan(chapters, 'hit', () => true)).toEqual([]);
+    const { matches } = await scan(chapters, 'hit', 0, () => true);
+    expect(matches).toEqual([]);
     expect(readFile).toHaveBeenCalledTimes(8);
   });
 });

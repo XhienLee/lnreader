@@ -3,7 +3,7 @@ import { NOVEL_STORAGE } from '@utils/Storages';
 import { ChapterInfo } from '@database/types';
 
 export const MIN_CHAPTER_TEXT_QUERY = 2;
-export const MAX_CHAPTER_TEXT_MATCHES = 200;
+export const CHAPTER_TEXT_PAGE_SIZE = 50;
 const READ_CONCURRENCY = 8;
 const SNIPPET_BEFORE = 40;
 const SNIPPET_AFTER = 80;
@@ -25,70 +25,90 @@ export const htmlToText = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export const findSnippet = (text: string, query: string) => {
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(escaped, 'i').exec(text);
+/** Throws on an invalid pattern, or one that matches empty text. */
+export const buildPattern = (query: string, isRegex: boolean) => {
+  const pattern = new RegExp(
+    isRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    'i',
+  );
+  if (pattern.test('')) {
+    throw new Error('empty match');
+  }
+  return pattern;
+};
+
+export const findMatch = (text: string, pattern: RegExp) => {
+  const match = pattern.exec(text);
   if (!match) {
     return null;
   }
   const start = Math.max(0, match.index - SNIPPET_BEFORE);
   const end = match.index + match[0].length + SNIPPET_AFTER;
-  return `${start > 0 ? '…' : ''}${text.slice(start, end)}${
-    end < text.length ? '…' : ''
-  }`;
+  return {
+    matchText: match[0],
+    snippet: `${start > 0 ? '…' : ''}${text.slice(start, end)}${
+      end < text.length ? '…' : ''
+    }`,
+  };
 };
 
 export interface ChapterTextMatch {
   chapter: ChapterInfo;
   snippet: string;
+  matchText: string;
 }
 
 interface ScanOptions {
   chapters: ChapterInfo[];
+  startIndex: number;
   pluginId: string;
   novelId: number;
-  query: string;
+  pattern: RegExp;
   isCancelled: () => boolean;
   onProgress: (done: number) => void;
 }
 
+/**
+ * Scans from `startIndex` until a page of matches is found. `nextIndex` is where
+ * to resume, and equals `chapters.length` when the scan is finished.
+ */
 // shortcut: reads every downloaded chapter on each search, add an FTS index if
 // this proves too slow for very large novels.
 export const scanChapterTexts = async ({
   chapters,
+  startIndex,
   pluginId,
   novelId,
-  query,
+  pattern,
   isCancelled,
   onProgress,
-}: ScanOptions): Promise<ChapterTextMatch[]> => {
+}: ScanOptions) => {
   const matches: ChapterTextMatch[] = [];
-  for (let i = 0; i < chapters.length; i += READ_CONCURRENCY) {
-    const batch = chapters.slice(i, i + READ_CONCURRENCY);
-    const snippets = await Promise.all(
+  let next = startIndex;
+  while (next < chapters.length && matches.length < CHAPTER_TEXT_PAGE_SIZE) {
+    const batch = chapters.slice(next, next + READ_CONCURRENCY);
+    const found = await Promise.all(
       batch.map(async chapter => {
         try {
           const html = await NativeFile.readFile(
             `${NOVEL_STORAGE}/${pluginId}/${novelId}/${chapter.id}/index.html`,
           );
-          return findSnippet(htmlToText(html), query);
+          return findMatch(htmlToText(html), pattern);
         } catch {
           return null;
         }
       }),
     );
     if (isCancelled()) {
-      return matches;
+      return { matches, nextIndex: startIndex };
     }
-    snippets.forEach((snippet, index) => {
-      if (snippet && matches.length < MAX_CHAPTER_TEXT_MATCHES) {
-        matches.push({ chapter: batch[index], snippet });
+    found.forEach((match, index) => {
+      if (match) {
+        matches.push({ chapter: batch[index], ...match });
       }
     });
-    onProgress(Math.min(i + READ_CONCURRENCY, chapters.length));
-    if (matches.length >= MAX_CHAPTER_TEXT_MATCHES) {
-      break;
-    }
+    next += batch.length;
+    onProgress(next);
   }
-  return matches;
+  return { matches, nextIndex: next };
 };

@@ -722,7 +722,11 @@
       "scanning": "Searching %{done} of %{total} downloaded chapters",
       "noDownloads": "No downloaded chapters to search",
       "noResults": "No downloaded chapter contains this text",
-      "capped": "Showing the first %{count} matches"
+      "showMore": "Show more",
+      "found": "%{count} chapters found",
+      "regex": "Regular expression",
+      "regexDescription": "Match the text as a JavaScript pattern, ignoring case.",
+      "invalidRegex": "Enter a valid pattern that does not match empty text"
     },
     "jumpToChapterModal": {
       "chapterName": "Chapter Name",

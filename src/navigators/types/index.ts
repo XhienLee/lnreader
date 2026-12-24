@@ -110,6 +110,7 @@ export type ReaderStackParamList = {
   Chapter: {
     novel: NovelInfo;
     chapter: ChapterInfo;
+    searchText?: string;
   };
 };
 

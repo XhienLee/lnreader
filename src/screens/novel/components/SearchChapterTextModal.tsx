@@ -6,14 +6,14 @@ import {
   LegendListRenderItemProps,
 } from '@legendapp/list/react-native';
 import { getString } from '@i18n/translations';
-import { Dialog } from '@components';
+import { Dialog, SwitchItem } from '@components';
 import { useTheme } from '@hooks/persisted';
-import { NovelInfo } from '@database/types';
+import { ChapterInfo, NovelInfo } from '@database/types';
 import { NovelScreenProps } from '@navigators/types';
 import { getDownloadedNovelChapters } from '@database/queries/ChapterQueries';
 import {
+  buildPattern,
   ChapterTextMatch,
-  MAX_CHAPTER_TEXT_MATCHES,
   MIN_CHAPTER_TEXT_QUERY,
   scanChapterTexts,
 } from '../utils/searchChapterText';
@@ -38,6 +38,10 @@ const SearchChapterTextModal = ({
   const [error, setError] = useState('');
   const [progress, setProgress] = useState<[number, number] | null>(null);
   const [result, setResult] = useState<ChapterTextMatch[] | null>(null);
+  const [isRegex, setIsRegex] = useState(false);
+  const [nextIndex, setNextIndex] = useState(0);
+  const chaptersRef = useRef<ChapterInfo[]>([]);
+  const patternRef = useRef<RegExp | null>(null);
 
   useEffect(() => () => void (requestIdRef.current += 1), []);
 
@@ -47,6 +51,8 @@ const SearchChapterTextModal = ({
     setError('');
     setProgress(null);
     setResult(null);
+    setIsRegex(false);
+    setNextIndex(0);
   };
 
   const onDismiss = () => {
@@ -62,36 +68,27 @@ const SearchChapterTextModal = ({
     setResult(null);
   };
 
-  const onSubmit = async () => {
-    const query = text.trim();
-    if (query.length < MIN_CHAPTER_TEXT_QUERY) {
-      setError(
-        getString('novelScreen.searchChapterTextModal.minLength', {
-          count: MIN_CHAPTER_TEXT_QUERY,
-        }),
-      );
+  const toggleRegex = () => {
+    onChangeText(text);
+    setIsRegex(current => !current);
+  };
+
+  const scanFrom = async (startIndex: number, previous: ChapterTextMatch[]) => {
+    const pattern = patternRef.current;
+    if (!pattern) {
       return;
     }
-
     const requestId = ++requestIdRef.current;
     const isCancelled = () => requestId !== requestIdRef.current;
-    setError('');
-    setResult(null);
+    const chapters = chaptersRef.current;
+    setProgress([startIndex, chapters.length]);
     try {
-      const chapters = await getDownloadedNovelChapters(novel.id);
-      if (isCancelled()) {
-        return;
-      }
-      if (!chapters.length) {
-        setError(getString('novelScreen.searchChapterTextModal.noDownloads'));
-        return;
-      }
-      setProgress([0, chapters.length]);
-      const matches = await scanChapterTexts({
+      const scan = await scanChapterTexts({
         chapters,
+        startIndex,
         pluginId: novel.pluginId,
         novelId: novel.id,
-        query,
+        pattern,
         isCancelled,
         onProgress: done => {
           if (!isCancelled()) {
@@ -100,7 +97,8 @@ const SearchChapterTextModal = ({
         },
       });
       if (!isCancelled()) {
-        setResult(matches);
+        setResult([...previous, ...scan.matches]);
+        setNextIndex(scan.nextIndex);
         setProgress(null);
       }
     } catch (searchError) {
@@ -115,10 +113,53 @@ const SearchChapterTextModal = ({
     }
   };
 
+  const onSubmit = async () => {
+    const query = text.trim();
+    if (query.length < MIN_CHAPTER_TEXT_QUERY) {
+      setError(
+        getString('novelScreen.searchChapterTextModal.minLength', {
+          count: MIN_CHAPTER_TEXT_QUERY,
+        }),
+      );
+      return;
+    }
+
+    try {
+      patternRef.current = buildPattern(query, isRegex);
+    } catch {
+      setError(getString('novelScreen.searchChapterTextModal.invalidRegex'));
+      return;
+    }
+
+    setError('');
+    setResult(null);
+    const requestId = ++requestIdRef.current;
+    try {
+      chaptersRef.current = await getDownloadedNovelChapters(novel.id);
+    } catch (queryError) {
+      setError(
+        queryError instanceof Error ? queryError.message : String(queryError),
+      );
+      return;
+    }
+    if (requestId !== requestIdRef.current) {
+      return;
+    }
+    if (!chaptersRef.current.length) {
+      setError(getString('novelScreen.searchChapterTextModal.noDownloads'));
+      return;
+    }
+    await scanFrom(0, []);
+  };
+
   const openChapter = (match: ChapterTextMatch) => {
     reset();
     hideModal();
-    navigation.navigate('Chapter', { novel, chapter: match.chapter });
+    navigation.navigate('Chapter', {
+      novel,
+      chapter: match.chapter,
+      searchText: match.matchText,
+    });
   };
 
   const renderItem = ({
@@ -150,11 +191,13 @@ const SearchChapterTextModal = ({
       })
     : result && !result.length
       ? getString('novelScreen.searchChapterTextModal.noResults')
-      : result && result.length >= MAX_CHAPTER_TEXT_MATCHES
-        ? getString('novelScreen.searchChapterTextModal.capped', {
-            count: MAX_CHAPTER_TEXT_MATCHES,
+      : result
+        ? getString('novelScreen.searchChapterTextModal.found', {
+            count: result.length,
           })
         : '';
+  const canShowMore =
+    !searching && result !== null && nextIndex < chaptersRef.current.length;
 
   return (
     <Dialog.Root visible={modalVisible} onDismiss={onDismiss}>
@@ -174,25 +217,36 @@ const SearchChapterTextModal = ({
           keyboardShouldPersistTaps="handled"
           keyExtractor={item => `chapter_${item.chapter.id}`}
           ListHeaderComponent={
-            <View style={styles.inputContainer}>
-              <TextInput
-                autoCapitalize="none"
-                autoCorrect={false}
-                error={Boolean(error)}
-                label={getString('novelScreen.searchChapterTextModal.label')}
-                mode="outlined"
-                onChangeText={onChangeText}
-                onSubmitEditing={() => void onSubmit()}
-                returnKeyType="search"
-                theme={inputTheme}
-                value={text}
+            <View>
+              <SwitchItem
+                description={getString(
+                  'novelScreen.searchChapterTextModal.regexDescription',
+                )}
+                label={getString('novelScreen.searchChapterTextModal.regex')}
+                value={isRegex}
+                theme={theme}
+                onPress={toggleRegex}
               />
-              {error ? <HelperText type="error">{error}</HelperText> : null}
-              {status ? (
-                <HelperText type="info" visible>
-                  {status}
-                </HelperText>
-              ) : null}
+              <View style={styles.inputContainer}>
+                <TextInput
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  error={Boolean(error)}
+                  label={getString('novelScreen.searchChapterTextModal.label')}
+                  mode="outlined"
+                  onChangeText={onChangeText}
+                  onSubmitEditing={() => void onSubmit()}
+                  returnKeyType="search"
+                  theme={inputTheme}
+                  value={text}
+                />
+                {error ? <HelperText type="error">{error}</HelperText> : null}
+                {status ? (
+                  <HelperText type="info" visible>
+                    {status}
+                  </HelperText>
+                ) : null}
+              </View>
             </View>
           }
           recycleItems
@@ -202,6 +256,12 @@ const SearchChapterTextModal = ({
       </Dialog.ScrollArea>
       <Dialog.Actions>
         <Dialog.Action onPress={onDismiss} title={getString('common.cancel')} />
+        {canShowMore ? (
+          <Dialog.Action
+            onPress={() => void scanFrom(nextIndex, result ?? [])}
+            title={getString('novelScreen.searchChapterTextModal.showMore')}
+          />
+        ) : null}
         <Dialog.Action
           disabled={searching}
           loading={searching}

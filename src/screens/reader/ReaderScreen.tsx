@@ -112,6 +112,7 @@ type ChapterContentProps = ChapterScreenProps & {
 };
 
 export const ChapterContent = ({
+  route,
   navigation,
   openDrawer,
 }: ChapterContentProps) => {
@@ -134,7 +135,9 @@ export const ChapterContent = ({
   const [bookmarked, setBookmarked] = useState<boolean>(
     chapter.bookmark ?? false,
   );
-  const [searchVisible, setSearchVisible] = useState(false);
+  const [searchVisible, setSearchVisible] = useState(
+    Boolean(route.params.searchText),
+  );
   const searchVisibleRef = useRef(searchVisible);
   useEffect(() => {
     searchVisibleRef.current = searchVisible;
@@ -142,8 +145,10 @@ export const ChapterContent = ({
   const [searchResult, setSearchResult] = useState<ReaderSearchResult>(
     EMPTY_READER_SEARCH_RESULT,
   );
-  const [searchText, setSearchTextState] = useState('');
-  const searchTextRef = useRef('');
+  const [searchText, setSearchTextState] = useState(
+    route.params.searchText ?? '',
+  );
+  const searchTextRef = useRef(route.params.searchText ?? '');
   /**
    * The settings sheet mounts a tab view (including the TTS engine/voice
    * pickers), which is far too much work to do while the chapter is loading.

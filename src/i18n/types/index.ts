@@ -620,7 +620,11 @@ export interface StringMap {
   'novelScreen.searchChapterTextModal.scanning': 'string';
   'novelScreen.searchChapterTextModal.noDownloads': 'string';
   'novelScreen.searchChapterTextModal.noResults': 'string';
-  'novelScreen.searchChapterTextModal.capped': 'string';
+  'novelScreen.searchChapterTextModal.showMore': 'string';
+  'novelScreen.searchChapterTextModal.found': 'string';
+  'novelScreen.searchChapterTextModal.regex': 'string';
+  'novelScreen.searchChapterTextModal.regexDescription': 'string';
+  'novelScreen.searchChapterTextModal.invalidRegex': 'string';
   'novelScreen.jumpToChapterModal.chapterName': 'string';
   'novelScreen.jumpToChapterModal.chapterNumber': 'string';
   'novelScreen.jumpToChapterModal.description': 'string';

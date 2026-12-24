@@ -244,6 +244,7 @@ jest.mock('react-native-paper', () => {
 });
 
 jest.mock('../components/SetCategoriesModal', () => () => null);
+jest.mock('../components/SearchChapterTextModal', () => () => null);
 
 jest.mock('../components/JumpToChapterModal', () => {
   const React = require('react');

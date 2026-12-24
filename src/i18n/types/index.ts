@@ -613,6 +613,14 @@ export interface StringMap {
   'novelScreen.nextUpdate.expectedNull': 'string';
   'novelScreen.nextUpdate.notApplicable': 'string';
   'novelScreen.nextUpdate.soon': 'string';
+  'novelScreen.searchChapterTextModal.title': 'string';
+  'novelScreen.searchChapterTextModal.description': 'string';
+  'novelScreen.searchChapterTextModal.label': 'string';
+  'novelScreen.searchChapterTextModal.minLength': 'string';
+  'novelScreen.searchChapterTextModal.scanning': 'string';
+  'novelScreen.searchChapterTextModal.noDownloads': 'string';
+  'novelScreen.searchChapterTextModal.noResults': 'string';
+  'novelScreen.searchChapterTextModal.capped': 'string';
   'novelScreen.jumpToChapterModal.chapterName': 'string';
   'novelScreen.jumpToChapterModal.chapterNumber': 'string';
   'novelScreen.jumpToChapterModal.description': 'string';

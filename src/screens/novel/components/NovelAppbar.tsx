@@ -107,6 +107,7 @@ const NovelAppbar = ({
   refreshNovel,
   editCategories,
   showJumpToChapterModal,
+  showSearchTextModal,
   headerOpacity,
   hideActions = false,
 }: {
@@ -123,6 +124,7 @@ const NovelAppbar = ({
   refreshNovel: () => void;
   editCategories: () => void;
   showJumpToChapterModal: (arg: boolean) => void;
+  showSearchTextModal: (arg: boolean) => void;
   headerOpacity: SharedValue<number>;
   hideActions?: boolean;
 }) => {
@@ -239,6 +241,11 @@ const NovelAppbar = ({
     [showJumpToChapterModal],
   );
 
+  const openSearchText = useCallback(
+    () => showSearchTextModal(true),
+    [showSearchTextModal],
+  );
+
   const headerTheme = useMemo(
     () => ({ colors: { ...theme, surface: 'transparent' } }),
     [theme],
@@ -262,6 +269,11 @@ const NovelAppbar = ({
               theme={theme}
               icon="book-search-outline"
               onPress={openJumpToChapter}
+            />
+            <NovelAppbarAction
+              theme={theme}
+              icon="text-search"
+              onPress={openSearchText}
             />
             {!isLocal ? (
               <Menu

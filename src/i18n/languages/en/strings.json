@@ -714,6 +714,16 @@
       "notApplicable": "N/A",
       "soon": "Soon"
     },
+    "searchChapterTextModal": {
+      "title": "Search chapter text",
+      "description": "Search the text of every downloaded chapter of this novel.",
+      "label": "Text to find",
+      "minLength": "Enter at least %{count} characters",
+      "scanning": "Searching %{done} of %{total} downloaded chapters",
+      "noDownloads": "No downloaded chapters to search",
+      "noResults": "No downloaded chapter contains this text",
+      "capped": "Showing the first %{count} matches"
+    },
     "jumpToChapterModal": {
       "chapterName": "Chapter Name",
       "chapterNumber": "Chapter Number",

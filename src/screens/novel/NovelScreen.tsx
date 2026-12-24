@@ -9,6 +9,7 @@ import Animated, {
 import { Portal, Appbar, Snackbar } from 'react-native-paper';
 import { useAppSettings, useTheme } from '@hooks/persisted';
 import JumpToChapterModal from './components/JumpToChapterModal';
+import SearchChapterTextModal from './components/SearchChapterTextModal';
 import { Actionbar } from '../../components/Actionbar/Actionbar';
 import EditInfoModal from './components/EditInfoModal';
 import DownloadCustomChapterModal from './components/DownloadCustomChapterModal';
@@ -110,6 +111,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
   const headerOpacity = useSharedValue(0);
 
   const [jumpToChapterModal, showJumpToChapterModal] = useState(false);
+  const [searchTextModal, showSearchTextModal] = useState(false);
   const {
     value: dlChapterModalVisible,
     setTrue: openDlChapterModal,
@@ -180,6 +182,7 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
               setCustomNovelCover={setCustomNovelCover}
               downloadCustomChapterModal={openDlChapterModal}
               showJumpToChapterModal={showJumpToChapterModal}
+              showSearchTextModal={showSearchTextModal}
               shareNovel={shareNovel}
               refreshNovel={onRefresh}
               editCategories={showSetCategoriesModal}
@@ -279,6 +282,12 @@ const Novel = ({ route, navigation }: NovelScreenProps) => {
                 hideModal={hideJumpToChapterModal}
                 novel={novel}
                 chapterListRef={chapterListRef}
+                navigation={navigation}
+              />
+              <SearchChapterTextModal
+                modalVisible={searchTextModal}
+                hideModal={() => showSearchTextModal(false)}
+                novel={novel}
                 navigation={navigation}
               />
               <EditInfoModal

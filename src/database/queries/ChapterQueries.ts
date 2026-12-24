@@ -952,6 +952,20 @@ export const getNovelChaptersByName = async (
     .all();
 };
 
+export const getDownloadedNovelChapters = async (novelId: number) => {
+  return dbManager
+    .select()
+    .from(chapterSchema)
+    .where(
+      and(
+        eq(chapterSchema.novelId, novelId),
+        eq(chapterSchema.isDownloaded, true),
+      ),
+    )
+    .orderBy(asc(chapterSchema.position))
+    .all();
+};
+
 export const getPrevChapter = async (
   novelId: number,
   chapterPosition: number,
